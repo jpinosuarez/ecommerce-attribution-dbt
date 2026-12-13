@@ -1,0 +1,26 @@
+# Python virtual environment
+.venv/
+
+# dbt runtime and build artifacts
+target/
+dbt_packages/
+logs/
+*.log
+
+# Local dbt profile and secrets — NEVER commit these
+profiles.yml
+*.json
+.env
+
+# Python caches
+__pycache__/
+*.pyc
+*.pyo
+
+# SQLFluff caches
+.sqlfluff_cache/
+*_workspace/
+
+# OS noise
+.DS_Store
+Thumbs.db

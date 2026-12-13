@@ -1,0 +1,35 @@
+[sqlfluff]
+dialect = bigquery
+templater = dbt
+max_line_length = 120
+runaway_limit = 10
+
+# The dbt templater resolves ref()/source()/var() by compiling the project.
+# profiles_dir is intentionally left at the default (~/.dbt/profiles.yml).
+[sqlfluff:templater:dbt]
+project_dir = .
+
+[sqlfluff:indentation]
+indent_unit = space
+tab_space_size = 4
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.identifiers]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.functions]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:capitalisation.literals]
+capitalisation_policy = lower
+
+[sqlfluff:rules:aliasing.table]
+aliasing = explicit
+
+[sqlfluff:rules:aliasing.column]
+aliasing = explicit
+
+[sqlfluff:rules:layout.long_lines]
+ignore_comment_lines = True

@@ -1,0 +1,15 @@
+# Python dependencies for ecommerce-attribution-dbt.
+#
+# Pinned to the versions provisioned in the project virtual environment (.venv),
+# which already satisfy the "dbt Core 1.8+" requirement and run on Python 3.13.
+
+dbt-core==1.13.0b1
+dbt-bigquery==1.12.5
+dbt-adapters==1.25.0
+
+# SQL linting (BigQuery dialect + dbt templater plugin)
+sqlfluff==4.6.0
+sqlfluff-templater-dbt==4.6.0
+
+# Used by the post-seed verification step to audit row counts in the raw dataset.
+google-cloud-bigquery==3.47.2

@@ -1,0 +1,56 @@
+name: 'ecommerce_attribution'
+version: '1.0.0'
+config-version: 2
+
+# The active profile must be named `ecommerce_attribution` and is provided by the
+# repository owner in ~/.dbt/profiles.yml (never committed to this repository).
+profile: 'ecommerce_attribution'
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+analysis-paths: ["analyses"]
+docs-paths: ["models"]
+
+target-path: "target"
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+require-dbt-version: [">=1.8.0", "<2.0.0"]
+
+vars:
+  # Multi-touch attribution lookback window, in days.
+  attribution_lookback_days: 30
+  # Half-life (in days) for the time-decay attribution weight: a touchpoint this
+  # many days older than the order contributes half as much as a fresh one.
+  time_decay_half_life_days: 7
+  # Maximum share of a channel's budget that a single reallocation cycle may
+  # move (guardrail for the weekly budget optimisation mart).
+  budget_reallocation_guardrail_pct: 0.30
+
+models:
+  ecommerce_attribution:
+    raw:
+      # Raw models (if any are added later) stay as thin views over seeds.
+      +schema: raw
+      +materialized: view
+    staging:
+      +schema: staging
+      +materialized: view
+      +tags: ["staging"]
+    intermediate:
+      +schema: intermediate
+      +materialized: view
+      +tags: ["intermediate"]
+    marts:
+      +schema: marts
+      +materialized: table
+      +tags: ["marts"]
+
+seeds:
+  ecommerce_attribution:
+    # All synthetic raw tables are loaded into the `raw` BigQuery dataset.
+    +schema: raw
+    +quote_columns: false
