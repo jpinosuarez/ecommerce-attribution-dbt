@@ -1,0 +1,187 @@
+version: 2
+
+models:
+  - name: stg_sessions
+    description: >-
+      Cleaned, typed, one-row-per-session view over raw_sessions. Grain: one row
+      per session_id. Channel is normalised to the four canonical paid/organic
+      values and country_code is uppercased to the ISO 3166-1 alpha-2 form.
+    columns:
+      - name: session_id
+        description: Surrogate primary key of the session.
+        tests:
+          - unique
+          - not_null
+      - name: user_id
+        description: Synthetic pseudonymous user identifier.
+        tests:
+          - not_null
+      - name: session_started_at
+        description: UTC timestamp at which the session started.
+        tests:
+          - not_null
+      - name: session_ended_at
+        description: UTC timestamp at which the session ended; always after the start.
+      - name: session_duration_seconds
+        description: Session length in whole seconds (session_ended_at - session_started_at).
+      - name: session_date
+        description: UTC calendar date on which the session started.
+      - name: channel
+        description: Normalised acquisition channel.
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['meta_ads', 'google_ads', 'email', 'organic']
+      - name: campaign_id
+        description: Campaign that produced the session; empty strings are nulled.
+      - name: device_type
+        description: Device class used for the session.
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['mobile', 'desktop', 'tablet']
+      - name: country_code
+        description: Uppercase DACH country code of the user.
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['DE', 'AT', 'CH']
+      - name: landing_page
+        description: First page path loaded in the session.
+      - name: is_bounced
+        description: True when the session had a single touchpoint and bounced.
+
+  - name: stg_touchpoints
+    description: >-
+      Cleaned, typed, de-duplicated view over raw_touchpoints. Grain: one row per
+      touchpoint_id. Exact duplicate touchpoint rows are removed with a
+      deterministic QUALIFY ROW_NUMBER(), and messy channel casing/whitespace is
+      normalised to the canonical channel values.
+    columns:
+      - name: touchpoint_id
+        description: Surrogate primary key of the touchpoint after de-duplication.
+        tests:
+          - unique
+          - not_null
+      - name: session_id
+        description: Foreign key to stg_sessions.session_id.
+        tests:
+          - relationships:
+              arguments:
+                to: ref('stg_sessions')
+                field: session_id
+      - name: user_id
+        description: Synthetic pseudonymous user identifier.
+      - name: event_timestamp
+        description: UTC timestamp at which the touchpoint occurred.
+      - name: event_date
+        description: UTC calendar date on which the touchpoint occurred.
+      - name: channel
+        description: Normalised marketing channel of the touchpoint.
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['meta_ads', 'google_ads', 'email', 'organic']
+      - name: campaign_id
+        description: Campaign attributed to the touchpoint; empty strings are nulled.
+      - name: campaign_name
+        description: Human-readable campaign name.
+      - name: utm_source
+        description: Lowercased UTM source captured for the touchpoint.
+      - name: utm_medium
+        description: Lowercased UTM medium captured for the touchpoint.
+      - name: touchpoint_type
+        description: One of ad_click, email_click, organic_visit or retargeting_click.
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['ad_click', 'email_click', 'organic_visit', 'retargeting_click']
+
+  - name: stg_orders
+    description: >-
+      Cleaned, typed, one-row-per-order view over raw_orders. Grain: one row per
+      order_id. Adds the contribution margin, completion/attribution boolean flags
+      and the UTC order date. Revenue columns are NUMERIC and expressed in EUR.
+    tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "net_revenue_eur >= 0"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "cogs_eur >= 0"
+    columns:
+      - name: order_id
+        description: Surrogate primary key of the order.
+        tests:
+          - unique
+          - not_null
+      - name: user_id
+        description: Synthetic pseudonymous user identifier who placed the order.
+      - name: order_timestamp
+        description: UTC timestamp at which the order was placed.
+      - name: order_date
+        description: UTC calendar date on which the order was placed.
+      - name: order_status
+        description: Normalised order status.
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['completed', 'cancelled', 'refunded']
+      - name: gross_revenue_eur
+        description: Pre-discount merchandise value in EUR (NUMERIC).
+      - name: discount_eur
+        description: Discount applied to the order in EUR (NUMERIC).
+      - name: shipping_eur
+        description: Shipping fee charged to the customer in EUR (NUMERIC).
+      - name: net_revenue_eur
+        description: Net revenue in EUR, gross_revenue_eur minus discount_eur (NUMERIC).
+      - name: cogs_eur
+        description: Cost of goods sold in EUR (NUMERIC).
+      - name: contribution_margin_eur
+        description: Contribution margin in EUR, round(net_revenue_eur - cogs_eur, 2).
+      - name: is_completed
+        description: True when the order status is completed.
+      - name: is_attributable
+        description: True when the order is completed and net_revenue_eur is positive.
+      - name: is_first_order
+        description: True when this is the user's first order in the window.
+      - name: country_code
+        description: Uppercase DACH country code of the order.
+
+  - name: stg_ad_spend
+    description: >-
+      Cleaned, typed, one-row-per-campaign-day view over raw_ad_spend. Grain: one
+      row per spend_date and campaign_id. Adds click-through rate and cost-per-click.
+      Organic campaign-days carry zero impressions/clicks, so ctr and cpc_eur are
+      NULL for those rows by design.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: ['spend_date', 'campaign_id']
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "spend_eur >= 0"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "impressions >= clicks"
+    columns:
+      - name: spend_date
+        description: Calendar date of the spend record.
+      - name: channel
+        description: Normalised paid or organic channel.
+      - name: campaign_id
+        description: Campaign identifier.
+      - name: campaign_name
+        description: Human-readable campaign name.
+      - name: impressions
+        description: Ad impressions served on the day.
+      - name: clicks
+        description: Ad clicks registered on the day.
+      - name: spend_eur
+        description: Media spend in EUR (NUMERIC, zero for organic campaigns).
+        tests:
+          - not_null
+      - name: ctr
+        description: Click-through rate, safe_divide(clicks, impressions); NULL when impressions are zero.
+      - name: cpc_eur
+        description: Cost per click in EUR, round(safe_divide(spend_eur, clicks), 4); NULL when clicks are zero.

@@ -11,11 +11,12 @@ logs/
 profiles.yml
 *.json
 .env
+.env.*
 
-# Python caches
+# Python caches and tooling
 __pycache__/
-*.pyc
-*.pyo
+*.py[cod]
+.pytest_cache/
 
 # SQLFluff caches
 .sqlfluff_cache/
@@ -24,3 +25,4 @@ __pycache__/
 # OS noise
 .DS_Store
 Thumbs.db
+desktop.ini
