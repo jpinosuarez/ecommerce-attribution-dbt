@@ -2,8 +2,37 @@
 
 ## Current block
 
-**Block 1 — Governance Initialization, Environment Verification & Project
-Scaffold + Seeds.**
+**Block 2 — Staging Layer (`stg_`) & Data Quality Contracts — COMPLETE.**
+
+Block 1 (governance, environment verification, scaffold + seeds) is complete.
+Block 2 adds four staging views over the raw seeds with cleaning, typing,
+de-duplication and 21 generic/package data tests.
+
+### Block 2 decisions
+
+- Channel normalisation is `replace(trim(lower(channel)), ' ', '_')` in all four
+  staging models. This is required because one injected messy variant is
+  `"Meta Ads"` (title-cased with a space); `TRIM(LOWER(...))` alone would yield
+  `"meta ads"` and fail the `accepted_values` contract.
+- Country codes use `trim(upper(country_code))` → `['DE', 'AT', 'CH']` (ISO
+  3166-1 alpha-2 convention).
+- `campaign_id` uses `nullif(trim(campaign_id), '')` in `stg_sessions` and
+  `stg_touchpoints`.
+- `stg_touchpoints` removes the 120 exact duplicate rows with
+  `qualify row_number() over (partition by touchpoint_id order by event_timestamp asc, session_id asc) = 1`.
+- `stg_orders` adds `contribution_margin_eur = round(net_revenue_eur - cogs_eur, 2)`,
+  `is_completed`, `is_attributable` and `order_date`.
+- `stg_ad_spend` adds `ctr` and `cpc_eur`; both are NULL on zero-volume organic
+  campaign-days by design.
+
+### Block 2 verification (executed 2026-12-13)
+
+- `.venv/Scripts/sqlfluff lint models/staging/`: exit 0.
+- `.venv/Scripts/dbt build --select staging`: PASS=25 (4 view models + 21 data
+  tests), WARN=0, ERROR=0.
+- BigQuery staging row counts (read-only audit): `stg_sessions` 18,000,
+  `stg_touchpoints` 23,880 (24,000 raw minus 120 exact duplicates),
+  `stg_orders` 2,488, `stg_ad_spend` 1,456.
 
 ## Environment facts confirmed
 
@@ -47,6 +76,6 @@ Block 1 verification is complete and green:
 - `sqlfluff lint macros/`: exit 0.
 - `dbt test`: 12/12 seed data tests pass.
 
-Next: **Block 2** - staging models (`stg_`) with cleaning, typed casts,
-de-duplication and messy-channel normalisation. See `progress.md` for the full
+Next: **Block 3** - intermediate layer (`int_`) journey stitching and
+sessionization, consuming only `stg_` models. See `progress.md` for the full
 log.

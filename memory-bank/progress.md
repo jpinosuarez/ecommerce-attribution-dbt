@@ -5,7 +5,7 @@
 | Block | Theme | Status |
 |---|---|---|
 | 1 | Governance, environment verification, project scaffold + seeds | Complete |
-| 2 | Staging layer: cleaning, typing, de-duplication, SQLFluff green | Planned |
+| 2 | Staging layer: cleaning, typing, de-duplication, SQLFluff green | Complete |
 | 3 | Intermediate layer: journey stitching and sessionization | Planned |
 | 4 | Attribution and financial models (time-decay, CAC, ROAS, POAS, log-log) | Planned |
 | 5 | Marts, tests, documentation and full `dbt build` verification | Planned |
@@ -60,4 +60,33 @@
   blended ROAS ~1.64.
 - Channel ROAS: `meta_ads` 1.23, `google_ads` 1.16, `email` 4.75,
   `organic` n/a (zero paid spend).
+
+## Block 2 deliverables
+
+- [x] `models/staging/stg_sessions.sql` (view; cleaning + `session_duration_seconds` + `session_date`)
+- [x] `models/staging/stg_touchpoints.sql` (view; deterministic de-duplication + clean channel/UTM)
+- [x] `models/staging/stg_orders.sql` (view; `contribution_margin_eur` + `is_completed` + `is_attributable` + `order_date`)
+- [x] `models/staging/stg_ad_spend.sql` (view; `ctr` + `cpc_eur`)
+- [x] `models/staging/_stg__models.yml` (grain/column docs + 21 generic/package tests)
+- [x] Removed obsolete `models/staging/.gitkeep`
+- [x] Hardened `.gitignore` (`.env.*`, `*.py[cod]`, `.pytest_cache/`, `desktop.ini`)
+
+### Staging model row counts
+
+| View | Rows | Notes |
+|---|---|---|
+| `stg_sessions` | 18,000 | unchanged grain from raw |
+| `stg_touchpoints` | 23,880 | 24,000 raw minus 120 exact duplicates |
+| `stg_orders` | 2,488 | unchanged grain from raw |
+| `stg_ad_spend` | 1,456 | 8 campaigns x 182 days |
+
+## Verification log (Block 2, executed 2026-12-13)
+
+| Command | Result |
+|---|---|
+| `sqlfluff lint models/staging/` | PASS - exit 0 |
+| `dbt build --select staging` | PASS - 25/25 (4 view models + 21 data tests), 0 errors |
+| BigQuery staging row counts | `stg_sessions` 18,000 / `stg_touchpoints` 23,880 / `stg_orders` 2,488 / `stg_ad_spend` 1,456 |
+| `git status --ignored` (read-only) | Only expected ignored artifacts; no secrets exposed |
+| `.gitignore` `git check-ignore` | critical files tracked; `.env.*`, `*.py[cod]`, `.pytest_cache/`, `desktop.ini` ignored |
 
