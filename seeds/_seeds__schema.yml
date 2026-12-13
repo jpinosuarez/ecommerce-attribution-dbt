@@ -1,0 +1,179 @@
+version: 2
+
+seeds:
+  - name: raw_sessions
+    description: >
+      One row per website or app session for the synthetic SpreeGoods Berlin
+      storefront (zero PII). Sessions are the visit-level context from which
+      marketing touchpoints and orders are reconstructed.
+    config:
+      column_types:
+        session_id: string
+        user_id: string
+        session_started_at: timestamp
+        session_ended_at: timestamp
+        channel: string
+        campaign_id: string
+        device_type: string
+        country_code: string
+        landing_page: string
+        is_bounced: boolean
+    columns:
+      - name: session_id
+        description: Surrogate primary key of the session.
+        tests:
+          - not_null
+          - unique
+      - name: user_id
+        description: Synthetic pseudonymous user identifier.
+        tests:
+          - not_null
+      - name: session_started_at
+        description: UTC timestamp at which the session started.
+      - name: session_ended_at
+        description: UTC timestamp at which the session ended; always after the start.
+      - name: channel
+        description: Clean acquisition channel (meta_ads, google_ads, email, organic).
+      - name: campaign_id
+        description: Campaign that produced the session.
+      - name: device_type
+        description: Device class used for the session (mobile, desktop, tablet).
+      - name: country_code
+        description: DACH country of the user (DE, AT, CH).
+      - name: landing_page
+        description: First page path loaded in the session.
+      - name: is_bounced
+        description: True when the session had a single touchpoint and bounced.
+
+  - name: raw_touchpoints
+    description: >
+      One row per marketing touchpoint (synthetic, zero PII). Contains the
+      intentional duplicate and messy-channel anomalies that the staging layer
+      removes and normalises.
+    config:
+      column_types:
+        touchpoint_id: string
+        session_id: string
+        user_id: string
+        event_timestamp: timestamp
+        channel: string
+        campaign_id: string
+        campaign_name: string
+        utm_source: string
+        utm_medium: string
+        touchpoint_type: string
+    columns:
+      - name: touchpoint_id
+        description: Surrogate key of the touchpoint (duplicated ~0.5% on purpose).
+        tests:
+          - not_null
+      - name: session_id
+        description: Foreign key to raw_sessions.session_id.
+        tests:
+          - not_null
+      - name: user_id
+        description: Foreign key to the synthetic user.
+        tests:
+          - not_null
+      - name: event_timestamp
+        description: UTC timestamp of the touchpoint; inside the session bounds.
+      - name: channel
+        description: Raw channel value, including ~1% messy casing/whitespace.
+      - name: campaign_id
+        description: Campaign attributed to the touchpoint.
+      - name: campaign_name
+        description: Human-readable campaign name.
+      - name: utm_source
+        description: UTM source parameter captured for the touchpoint.
+      - name: utm_medium
+        description: UTM medium parameter captured for the touchpoint.
+      - name: touchpoint_type
+        description: One of ad_click, email_click, organic_visit, retargeting_click.
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['ad_click', 'email_click', 'organic_visit', 'retargeting_click']
+
+  - name: raw_orders
+    description: >
+      One row per order (synthetic, zero PII). Monetary values are in EUR and
+      stored as NUMERIC. net_revenue_eur equals gross_revenue_eur minus
+      discount_eur (shipping is recorded separately).
+    config:
+      column_types:
+        order_id: string
+        user_id: string
+        order_timestamp: timestamp
+        order_status: string
+        gross_revenue_eur: numeric
+        discount_eur: numeric
+        shipping_eur: numeric
+        net_revenue_eur: numeric
+        cogs_eur: numeric
+        is_first_order: boolean
+        country_code: string
+    columns:
+      - name: order_id
+        description: Surrogate primary key of the order.
+        tests:
+          - not_null
+          - unique
+      - name: user_id
+        description: Foreign key to the synthetic user who placed the order.
+        tests:
+          - not_null
+      - name: order_timestamp
+        description: UTC timestamp at which the order was placed.
+      - name: order_status
+        description: Order status; ~94% completed, ~3% cancelled, ~3% refunded.
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['completed', 'cancelled', 'refunded']
+      - name: gross_revenue_eur
+        description: Pre-discount merchandise value in EUR.
+      - name: discount_eur
+        description: Discount applied to the order in EUR.
+      - name: shipping_eur
+        description: Shipping fee charged to the customer in EUR.
+      - name: net_revenue_eur
+        description: Net revenue in EUR (gross_revenue_eur minus discount_eur).
+      - name: cogs_eur
+        description: Cost of goods sold in EUR.
+      - name: is_first_order
+        description: True when this is the user's first order in the window.
+      - name: country_code
+        description: DACH country of the order (DE, AT, CH).
+
+  - name: raw_ad_spend
+    description: >
+      One row per campaign per day (8 campaigns x 182 calendar days = 1,456
+      rows). Full date coverage guarantees clean joins against a date
+      dimension. Organic campaigns carry zero paid spend.
+    config:
+      column_types:
+        spend_date: date
+        channel: string
+        campaign_id: string
+        campaign_name: string
+        impressions: int64
+        clicks: int64
+        spend_eur: numeric
+    columns:
+      - name: spend_date
+        description: Calendar date of the spend record.
+        tests:
+          - not_null
+      - name: channel
+        description: Paid or organic channel.
+      - name: campaign_id
+        description: Campaign identifier.
+      - name: campaign_name
+        description: Human-readable campaign name.
+      - name: impressions
+        description: Ad impressions served on the day.
+      - name: clicks
+        description: Ad clicks registered on the day.
+      - name: spend_eur
+        description: Media spend in EUR (zero for organic campaigns).
+

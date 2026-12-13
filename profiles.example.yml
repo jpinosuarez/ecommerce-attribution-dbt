@@ -1,0 +1,32 @@
+# Template only — NEVER commit a real profiles.yml or service-account keyfile.
+#
+# The live profile is provided by the repository owner outside this repository:
+#   Windows:            C:\Users\<you>\.dbt\profiles.yml
+#   macOS / Linux:      ~/.dbt/profiles.yml
+#
+# It defines the `ecommerce_attribution` profile with:
+#   project: ecommerce-attribution-dbt
+#   dataset: raw
+#   location: EU
+#   method:  service-account
+#
+# Required environment variables when materialising this template:
+#   BQ_PROJECT_ID     BigQuery project id (e.g. ecommerce-attribution-dbt)
+#   BQ_KEYFILE_PATH   absolute path to the service-account JSON keyfile
+#
+# Merge the block below into ~/.dbt/profiles.yml and fill in the values.
+
+ecommerce_attribution:
+  target: dev
+  outputs:
+    dev:
+      type: bigquery
+      method: service-account
+      project: "{{ env_var('BQ_PROJECT_ID') }}"
+      dataset: raw
+      location: EU
+      keyfile: "{{ env_var('BQ_KEYFILE_PATH') }}"
+      threads: 4
+      timeout_seconds: 300
+      priority: interactive
+      retries: 1

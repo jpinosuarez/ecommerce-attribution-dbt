@@ -1,0 +1,6 @@
+packages:
+  # dbt_utils provides surrogate keys, union helpers, star generation and
+  # generic tests used throughout the project. 1.4.2 supports dbt Core >= 1.8
+  # (including the provisioned 1.13.0b1) and declares an upper bound below 3.0.0.
+  - package: dbt-labs/dbt_utils
+    version: 1.4.2
